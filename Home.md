@@ -13,32 +13,30 @@ For far too long the South African non-life industry, actuarial professionals an
 
 ## Key Features
 
-### Current Functionality
-
-#### 🌊 Scenario Based Natural Catastrophe Capital (Nat Cat)
+### 🌊 Scenario Based Natural Catastrophe Capital (Nat Cat)
 - Calculates scenario based natural catastrophe capital requirements for natural perils (earthquake, hail, horizontal.)
 - Applies regulatory based calculations
 - Caters for mapping of postal codes as per regulatory requirements
 
-#### 🌊 Factor Based Natural Catastrophe Capital (Factor Nat Cat)
+### 🌊 Factor Based Natural Catastrophe Capital (Factor Nat Cat)
 - Calculates factor based capital requirements for natural perils (earthquake, flood, storm, etc.)
 - Applies regulatory factor-based approach
 - Handles 19 distinct natural catastrophe perils
 - Automatic LOB exclusions per regulatory requirements
 
-#### 📊 Non-Proportional Catastrophe Capital (Factor NP Cat)
+### 📊 Non-Proportional Catastrophe Capital (Factor NP Cat)
 - Specialized calculations for non-proportional treaties
 - Excess of loss cover analysis
 - Supports 3 aggregate peril categories
 - LOB-specific inclusion rules
 
-#### 🔄 Reinsurance Integration
+### 🔄 Reinsurance Integration
 - Net capital calculation after reinsurance recoveries
 - Multi-layer treaty handling
 - Counterparty allocation and tracking
 - Pro-rata recovery distribution
 
-#### 🏢 Organizational Structure Support
+### 🏢 Organizational Structure Support
 - Multiple organizational levels (company, division, branch, etc.)
 - Flexible aggregation across any number of levels
 - Maintains consistency across all aggregation points
