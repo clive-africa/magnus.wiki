@@ -1,0 +1,1 @@
+In the sections below we detail the different functions that make part of sentinel. The functions are grouped into their respective parent modules.
