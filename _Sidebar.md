@@ -1,5 +1,6 @@
 * [Home](https://github.com/clive-africa/sentinel/wiki)
 * [Usage](https://github.com/clive-africa/sentinel/wiki/Usage)
+* [Installation](https://github.com/clive-africa/sentinel/wiki/Installation)
 * [Technical Details](https://github.com/clive-africa/sentinel/wiki/Technical-Details)
 * [Structure](https://github.com/clive-africa/sentinel/wiki/Structure)
 * [Functions](https://github.com/clive-africa/sentinel/wiki/Functions)
