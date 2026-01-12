@@ -1,7 +1,7 @@
 ## Structure
 
 ```
-Sentinel/
+Magnus/
 ├── mFactorCat.bas          # Main calculation engine
 ├── mHelpers.bas            # Utility functions
 ├── mSetup.bas              # Configuration and metadata
