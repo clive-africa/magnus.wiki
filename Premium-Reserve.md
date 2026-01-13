@@ -96,7 +96,53 @@ The following LOB types are accepted by Magnus.
 ### LOB Values
 The LOB values are as per Attachment 3 of FSI 4.3. The line (and sub-line) of business is combine into a single value.
 
-**Note:** Magnus will, for the premium and reserve risk calculation, map the LOB to the correct mapping table where the user has selected the LOB Type as beining either of NP, FNP, O, FO.
+| Key | Description |
+|-----|-------------|
+| 1a | Motor - Personal lines |
+| 1b | Motor - Commercial lines |
+| 2a | Property - Personal lines |
+| 2b | Property - Commercial lines |
+| 3i | Agriculture - Crop |
+| 3ii | Agriculture - Equipment |
+| 3iii | Agriculture - Other |
+| 4i | Engineering - Liability |
+| 4ii | Engineering - Other |
+| 5i | Marine - Property |
+| 5ii | Marine - Liability |
+| 6i | Aviation - Property |
+| 6ii | Aviation - Liability |
+| 7i | Transport - Property |
+| 7ii | Transport - Liability |
+| 8i | Rail - Property |
+| 8ii | Rail - Liability |
+| 9 | Legal Expense |
+| 10i | Liability - Directors and officers |
+| 10ii | Liability - Employers liability |
+| 10iii | Liability - Fidelity guarantee |
+| 10iv | Liability - Product liability |
+| 10v | Liability - Professional indemnity |
+| 10vi | Liability - Public liability |
+| 10vii | Liability - Other |
+| 11 | Consumer Credit |
+| 12 | Trade Credit |
+| 13 | Guarantees |
+| 14 | Accident and Health |
+| 15 | Travel |
+| 16i | Miscellaneous - Warranty |
+| 16ii | Miscellaneous - Pet insurance |
+| 16iii | Miscellaneous - Other |
+| 17i | Terrorism - Motor |
+| 17ii | Terrorism - Property |
+| 17iii | Terrorism - Engineering |
+| 17iv | Terrorism - Other |
+| 18a | Reinsurance - Proportional Treaty |
+| 18b | Reinsurance - Non-Proportional Treaty |
+| 18c | Reinsurance - Other insurance risk mitigation Treaty |
+| 18d | Reinsurance - Proportional Facultative |
+| 18e | Reinsurance - Non-Proportional Facultative |
+| 18f | Reinsurance - Other insurance risk mitigation Facultative |
+
+**Note:** Magnus will, for the premium and reserve risk calculation, map the LOB to the correct mapping table where the user has selected the LOB Type as being either of NP, FNP, O, FO. That is teh LOB vlaue will be replaced with the respective 18b, 18c, 18e, 18f.
 
 ## Different Output Values
 `PremRes` outputs 4 different type of output vlaues being:
