@@ -5,7 +5,7 @@
 The `PremRes` function calculates the Premium and Reserve Risk capital charge for short-term insurers. It implements the standard formula approach with full support for:
 
 - Multi-dimensional aggregation (Lines of Business, hierarchical grouping levels)
-- Reinsurance treatment (gross, net, and counterparty-specific impacts)
+- Reinsurance treatment (gross, net, calculated net and counterparty impacts)
 - Combined premium and reserve risk charges
 - Flexible normalization of outputs
 
@@ -98,7 +98,20 @@ The following LOB types are accepted by Magnus.
 ### LOB Values
 The LOB values are as per Attachment 3 of FSI 4.3. The line (and sub-line) of business is combine into a single value.
 
-**Note:** Magnus will, for the premium and reserve risk calculation, map the LOB to the correct mapping table where teh user has selected the LOB Type as beining either of NP, FNP, O, FO.
+**Note:** Magnus will, for the premium and reserve risk calculation, map the LOB to the correct mapping table where the user has selected the LOB Type as beining either of NP, FNP, O, FO.
+
+## Different Output Values
+`PremRes` outputs 4 different type of output vlaues being:
+* **Gross:** The gross clacualtion of premium and reserve risk.
+* **Net:** The net clacualtion of premium and reserve risk based on the net figures provided.
+* **Calculated Net:** The net clacualtion of premium and reserve risk based on populated reinsurance arrangements.
+* **Counteparty:** The impact of the counterparty on the claculated premium adn reserve risk.
+
+Net and Clacualted Net figures are provided as the author has found this to be a very useful check to ensure that the populated reinsurance structure results in reasonanble results. Very often a reisnurance structure may be omitted. Users of Magnus should be aware of the Paragraph 5.16 of FSI 4.3 whcih ctates:
+
+_Earned premiums should be net of applicable reinsurance. Applicable reinsurance includes proportional reinsurance (e.g. surplus) and certain non-proportional reinsurance (e.g. risk excess-of-loss), to the extent that they can be allocated to a specific (sub-)line of business._
+
+There are different interpretatiosn of this formula that are applied across teh industry.
 
 ## Output Format
 
@@ -157,11 +170,14 @@ PremRes(rPremRes, rShare, 2, True)
 ' Get wide format wit 1 levle of reporting
 PremRes(rPremRes, rShare, 1, True)
 ```
-### Error Handling
+## Error Handling
 
 The function returns `CVErr(xlErrValue)` if it incurs an error. This could be as a result of various factors.
 
-### Dependencies
+## Known Limitations
+`PremRes` doesn't allow for the geogrpahical diversification that is allowed under Paragraph 5.19 of FSI 4.3.
+
+## Dependencies
 
 The function relies on several helper functions and custom classes:
 
