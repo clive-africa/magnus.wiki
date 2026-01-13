@@ -1,13 +1,11 @@
 # Premium and Reserve Risk Calculation
 
-## Overview
-
 The `PremRes` function calculates the Premium and Reserve Risk capital charge for short-term insurers. It implements the standard formula approach with full support for:
 
 - Multi-dimensional aggregation (Lines of Business, hierarchical grouping levels)
 - Reinsurance treatment (gross, net, calculated net and counterparty impacts)
 - Combined premium and reserve risk charges
-- Flexible normalization of outputs
+- Flexible normalisation of outputs
 
 ## Function Signature
 
