@@ -1,6 +1,7 @@
 * [Home](https://github.com/clive-africa/sentinel/wiki)
 * [Installation](https://github.com/clive-africa/sentinel/wiki/Installation)
 * [Usage](https://github.com/clive-africa/sentinel/wiki/Usage)
+* [Premium and Reserve Risk](https://github.com/clive-africa/sentinel/wiki/Premium-Reserve)
 * [Technical Details](https://github.com/clive-africa/sentinel/wiki/Technical-Details)
 * [Structure](https://github.com/clive-africa/sentinel/wiki/Structure)
 * [Functions](https://github.com/clive-africa/sentinel/wiki/Functions)
