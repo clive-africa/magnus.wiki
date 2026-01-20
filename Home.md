@@ -11,8 +11,17 @@ The South African non-life insurance industry needs robust, modern tools for cal
 - **Regulatory Compliance**: Built specifically for SAM requirements applicable to South African insurers
 - **Efficiency**: Replaces manual calculation workbooks with automated, auditable functions
 
+## Features
+### :bar_chart: Premium and Reserve Risk
+ - Support sthe claculation of premium and reserve risk.
+ - The calcualtion allows for gross, net, calculated net figures and the impact of counterparties.
+
+### 🏢 Divisional Calculations
+- Calcualtiosn can be produced across multiple organizational levels (company, division, branch, etc.)
+- Flexible aggregation across any number of levels
+
 ## Development Features
-Many of these features are currently in draft format and will be released once testign is complete.
+Many of these features are currently in draft format and will be released once testing is complete.
 
 ### 🌊 Scenario Based Natural Catastrophe Capital (Nat Cat)
 - Calculates scenario-based natural catastrophe capital requirements for natural perils (earthquake, hail, horizontal, etc.)
@@ -37,7 +46,3 @@ Many of these features are currently in draft format and will be released once t
 - Counterparty allocation and tracking
 - Pro-rata recovery distribution
 
-### 🏢 Organizational Structure Support
-- Multiple organizational levels (company, division, branch, etc.)
-- Flexible aggregation across any number of levels
-- Maintains consistency across all aggregation points
