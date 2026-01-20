@@ -11,7 +11,8 @@ The South African non-life insurance industry needs robust, modern tools for cal
 - **Regulatory Compliance**: Built specifically for SAM requirements applicable to South African insurers
 - **Efficiency**: Replaces manual calculation workbooks with automated, auditable functions
 
-## Key Features
+## Development Features
+Many of these features are currently in draft format and will be released once testign is complete.
 
 ### 🌊 Scenario Based Natural Catastrophe Capital (Nat Cat)
 - Calculates scenario-based natural catastrophe capital requirements for natural perils (earthquake, hail, horizontal, etc.)
