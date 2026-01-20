@@ -211,19 +211,19 @@ The output includes multiple row types:
 ### Sample Output
 
 ```
-division     | division value | peril   | value group            | value type           | value
--------------|----------------|---------|------------------------|---------------------|-------------
-__overall__  | __overall__    | overall | gross charge           | gross charge        | 29,108,862
-__overall__  | __overall__    | overall | net charge             | net charge          | 25,445,596
-__overall__  | __overall__    | overall | calculated net charge  | calculated net...   | 25,405,316
-__overall__  | __overall__    | overall | counterparty           | company_a           |  1,615,475
-__overall__  | __overall__    | overall | counterparty           | company_b           |  1,568,812
-__overall__  | __overall__    | overall | counterparty           | company_c           |    503,256
-level_1      | direct         | overall | gross charge           | gross charge        | 13,995,317
-level_1      | direct         | overall | net charge             | net charge          | 12,416,692
-level_1      | direct         | overall | calculated net charge  | calculated net...   | 12,557,139
-level_1      | direct         | overall | counterparty           | company_a           |    567,911
-level_1      | direct         | premium | gross charge           | gross charge        |  7,512,585
+division     | division value | peril   | value group            | value type            | value
+-------------|----------------|---------|------------------------|-----------------------|-------------
+__overall__  | __overall__    | overall | gross charge           | gross charge          | 29,108,862
+__overall__  | __overall__    | overall | net charge             | net charge            | 25,445,596
+__overall__  | __overall__    | overall | calculated net charge  | calculated net charge | 25,405,316
+__overall__  | __overall__    | overall | counterparty           | company_a             |  1,615,475
+__overall__  | __overall__    | overall | counterparty           | company_b             |  1,568,812
+__overall__  | __overall__    | overall | counterparty           | company_c             |    503,256
+level_1      | direct         | overall | gross charge           | gross charge          | 13,995,317
+level_1      | direct         | overall | net charge             | net charge            | 12,416,692
+level_1      | direct         | overall | calculated net charge  | calculated net charge | 12,557,139
+level_1      | direct         | overall | counterparty           | company_a             |    567,911
+level_1      | direct         | premium | gross charge           | gross charge          |  7,512,585
 ```
 
 ## Usage Examples
