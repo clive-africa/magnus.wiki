@@ -371,6 +371,7 @@ Errors are logged to the `cErrorLog` class. Future releases will improve error h
 | Version | Date | Changes |
 |---------|------|---------|
 | 0.1.0 | 20 January 2026 | Initial release with support for multi-dimensional aggregation, reinsurance treatment (gross, net, calculated net, counterparty), premium/reserve/combined risk charges, and hierarchical level grouping |
+| 0.1.1 | 22 January 2026 | Updated the LOB mapping table to allow for LOB's in accordance with the annual return |
 
 ## Contributing
 
