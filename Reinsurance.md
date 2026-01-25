@@ -62,10 +62,10 @@ The contract input range must contain the following columns with headers in the 
 | 2 | `contract_type` | Text | Contract type: "XOL" (Excess of Loss) or "PROP" (Proportional) |
 | 3 | `excess` | Number | Attachment point for XOL contracts (ignored for proportional) |
 | 4 | `layer_size` | Number | Layer size/limit for XOL contracts (ignored for proportional) |
-| 5 | `max_event` | Number/Null | Maximum number of events covered (Null or blank = unlimited) |
+| 5 | `max_event` | Number/Null | Maximum event size for the contract (Null or blank = unlimited) |
 | 6 | `prop` | Number | Proportion ceded (as decimal, e.g., 0.5 for 50%) |
-| 7 | `reinstatement_count` | Integer | Number of reinstatements available (XOL only, 0 for proportional) |
-| 8 | `reinstatement_prem` | Number | Reinstatement premium as proportion of recovery (e.g., 0.1 for 10%) |
+| 7 | `reinstatement_count` | Integer | Number of reinstatements available (ignored for proportional) |
+| 8 | `reinstatement_prem` | Number | Reinstatement premium as proportion of recovery (ignored for proportional) |
 
 **Contract Type Details:**
 
@@ -77,12 +77,10 @@ The contract input range must contain the following columns with headers in the 
   * Uses: All columns
   * Calculates recoveries after applying excess and within layer limits
   * Tracks cumulative recoveries across events for capacity exhaustion
-  * Applies reinstatement premiums when capacity is replenished
+  * Applies reinstatement premiums when there is a claim
 
 **Important Notes:**
-* Multiple contracts can have the same `contract_id` value if they represent the same contract applied to different structures
 * Blank rows are ignored but should be avoided as they increase runtime
-* The `prop` column represents the proportion of the **gross loss** that is ceded to the contract
 
 ### Counterparty Allocation Data (`vCounterparty`)
 
@@ -96,7 +94,7 @@ The counterparty input range must contain the following columns:
 
 **Share Allocation:**
 * Multiple rows can exist for the same `contract_id` if the contract is shared between multiple reinsurers
-* The sum of `share` values for a given `contract_id` represents the total ceded amount
+* The sum of `share` values for a given `contract_id` should sum to 100% if the contarct is fully placed.
 * Example: If a contract is 80% placed with two reinsurers:
   * Row 1: contract_id="QS_Motor", counterparty_id="Reinsurer_A", share=0.5
   * Row 2: contract_id="QS_Motor", counterparty_id="Reinsurer_B", share=0.3
@@ -106,7 +104,7 @@ The counterparty input range must contain the following columns:
 
 ### Programme Structure Matrix (`vProgramme`)
 
-The programme structure defines which loss structures flow through which contract layers.
+The programme structure defines which loss structures flow through which contract layers. The matrix structure allows for contracts to be shared across different loss structures. The function aggregates the losses across the different structures and then the recoveries are proportionately split across the different loss structures.
 
 **Layout:**
 * **First row:** Header with structure names in columns (e.g., "motor", "property", "liability")
@@ -119,6 +117,8 @@ The programme structure defines which loss structures flow through which contrac
 * **Value = 2:** This structure uses this contract as the second layer (after layer 1 has responded)
 * **Value = 3+:** Higher layers that respond after all prior layers
 
+Each time the layer increases in vlaue the losses are netted down. If contracts are applied at the same 'layer level' then the contarcts are assumed to apply to the same gross loss - even when one contract is below another. The actual vaalue of the layer size is not important - only the increasing layer size value.
+
 **Example Programme Matrix:**
 
 ```
@@ -126,14 +126,14 @@ The programme structure defines which loss structures flow through which contrac
 contract_id    
 QS_All          1        1         1      ← All structures use this as layer 1
 XOL_Motor_1     2        0         0      ← Only motor uses this as layer 2  
-XOL_Motor_2     3        0         0      ← Only motor uses this as layer 3
-XOL_Property    2        2         0      ← Motor and property use this as layer 2
-XOL_Casualty    0        0         2      ← Only liability uses this as layer 2
+XOL_Motor_2     2        0         0      ← Only motor uses this as layer 2
+XOL_Property    3        3         0      ← Motor and property use this as layers 3 and 2 respectively
+XOL_Casualty    0        0         4      ← Only liability uses this as layer 2
 ```
 
 **Programme Flow:**
-1. Gross losses for each structure are presented to layer 1 contracts
-2. After layer 1 recoveries, net losses are presented to layer 2 contracts
+1. Gross losses for each structure are presented to the first layer of contracts.
+2. Each time the layer increases, net losses are presented to the new layer.
 3. This continues through all layers in sequence
 4. Within each layer, the contract responds according to its terms (proportional or XOL)
 
@@ -146,12 +146,12 @@ XOL_Casualty    0        0         2      ← Only liability uses this as layer 
 
 Loss events are provided as alternating pairs of event names and loss arrays:
 
-**Pattern:** `"EventName1", LossArray1, "EventName2", LossArray2, ...`
+**Pattern:** `EventName1, LossArray1, EventName2, LossArray2, ...`
 
 **Event Name (String):**
 * Descriptive name for the event group (e.g., "EQ", "Storm", "Flood")
 * Used for identification in output results
-* Multiple events with the same name are treated as a horizontal event group
+* The event name must be unique for a function call.
 
 **Loss Array (Range):**
 * **First row:** Header row with structure names (must match programme structure columns)
@@ -194,7 +194,7 @@ Event3  50000    200000    100000    300000     ← Structures sum to 350k but o
 For each loss event, the function:
 
 1. **Applies diversification** (if `__overall__` column present)
-2. **Works through programme layers** from lowest to highest
+2. **Works through programme layers** from top to bottom
 3. **For each active contract at each layer:**
    * Presents the (diversified) gross loss for applicable structures
    * Calculates theoretical recovery (before limits)
@@ -202,7 +202,7 @@ For each loss event, the function:
    * Calculates reinstatement premium (for XOL contracts)
    * Calculates net recovery (actual - reinstatement)
    * Allocates all components to counterparties proportionally
-   * Nets down the loss for next layer
+   * Nets down the loss for next layer based on the theoretical recovery
 
 ### Proportional Contract Calculation
 
@@ -332,9 +332,9 @@ EQ         |              |           |                |                 |      
     Contracts!$A$1:$H$20,
     Counterparties!$A$1:$C$50,
     Programme!$A$1:$E$15,
-    "EQ", Losses!$A$1:$D$10,
-    "Storm", Losses!$F$1:$I$8,
-    "Flood", Losses!$K$1:$N$6
+    "EQ", Losses!$A$1:$D$4,
+    "Storm", Losses!$F$1:$I$2,
+    "Flood", Losses!$K$1:$N$2
 )
 ```
 
@@ -377,13 +377,13 @@ XOL_Property   0        2         2
 **Sheet: losses (Loss Scenarios)**
 
 ```
-EQ Losses (A1:E5):
+EQ Losses (A1:E4):
         motor    property  liability  __overall__
 Event0  500000   750000    250000     1350000
 Event1  1200000  600000    450000     2050000
 Event2  300000   1100000   600000     1800000
 
-Storm Losses (A10:D13):
+Storm Losses (A10:D12):
         motor    property  liability
 Event0  250000   400000    150000
 Event1  600000   500000    200000
@@ -392,7 +392,7 @@ Event1  600000   500000    200000
 **Sheet: results (Recovery Calculation)**
 
 ```
-Cell A1: =Recoveries(setup!$A$1:$H$20, setup!$A$25:$C$50, programme!$A$1:$D$10, "EQ", losses!$A$1:$E$5, "Storm", losses!$A$10:$D$13)
+Cell A1: =Recoveries(setup!$A$1:$H$20, setup!$A$25:$C$50, programme!$A$1:$D$10, "EQ", losses!$A$1:$E$4, "Storm", losses!$A$10:$D$12)
 ```
 
 The result automatically spills into adjacent cells creating a comprehensive recovery analysis.
@@ -454,8 +454,8 @@ Sub CalculateRecoveries()
         wsSetup.Range("A1:H20"), _
         wsSetup.Range("A25:C50"), _
         wsProgramme.Range("A1:D10"), _
-        "EQ", wsLosses.Range("A1:E5"), _
-        "Storm", wsLosses.Range("A10:D13") _
+        "EQ", wsLosses.Range("A1:E4"), _
+        "Storm", wsLosses.Range("A10:D12") _
     )
     
     ' Output results
