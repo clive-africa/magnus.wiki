@@ -7,6 +7,7 @@ The `Recoveries` function calculates reinsurance recoveries for a programme of c
 * Reinstatement premiums and capacity exhaustion tracking
 * Counterparty share allocation
 * Multiple event groups with horizontal exhaustion
+* Event limits
 
 ## Quick Start
 
@@ -432,41 +433,6 @@ Extract specific sections using FILTER and CHOOSECOLS:
 )
 ```
 
-### Example 5: VBA Usage (Advanced)
-
-While Recoveries is primarily designed as a UDF, it can be called from VBA:
-
-```vba
-Sub CalculateRecoveries()
-    Dim wsSetup As Worksheet
-    Dim wsProgramme As Worksheet
-    Dim wsLosses As Worksheet
-    Dim wsResults As Worksheet
-    Dim result As Variant
-    
-    Set wsSetup = ThisWorkbook.Sheets("setup")
-    Set wsProgramme = ThisWorkbook.Sheets("programme")
-    Set wsLosses = ThisWorkbook.Sheets("losses")
-    Set wsResults = ThisWorkbook.Sheets("results")
-    
-    ' Call function with multiple event groups
-    result = Recoveries( _
-        wsSetup.Range("A1:H20"), _
-        wsSetup.Range("A25:C50"), _
-        wsProgramme.Range("A1:D10"), _
-        "EQ", wsLosses.Range("A1:E4"), _
-        "Storm", wsLosses.Range("A10:D12") _
-    )
-    
-    ' Output results
-    If Not IsError(result) Then
-        wsResults.Range("A1").Resize(UBound(result, 1) + 1, UBound(result, 2)).Value = result
-    Else
-        MsgBox "Error in Recoveries calculation", vbCritical
-    End If
-End Sub
-```
-
 ## Error Handling
 
 The function returns `CVErr(xlErrValue)` if it encounters an error. Common error scenarios include:
@@ -490,19 +456,10 @@ Errors are logged to an internal error log. When an error occurs:
 5. Validate that contract_type values are "XOL" or "PROP"
 6. Verify vNameLoss has an even number of parameters (name/array pairs)
 
-## Performance Considerations
-
-* **Large Programmes:** Many contracts and structures increase calculation time
-* **Multiple Events:** More events per event group increases complexity (capacity tracking)
-* **Counterparty Count:** More counterparties per contract increases allocation overhead
-* **Event Groups:** Each additional event group requires resetting cumulative trackers
-* **Dynamic Arrays:** The function returns a dynamic array in Excel - ensure sufficient empty cells are available
-
 **Optimization Tips:**
 * Remove blank rows from input tables
 * Use named ranges or table references for maintainability
-* Consider splitting very large analyses into multiple workbooks
-* Use Excel's calculation mode = Manual when making multiple input changes
+
 
 ## Known Limitations
 
@@ -542,7 +499,9 @@ This architecture provides:
 
 | Version | Date | Changes |
 | --- | --- | --- |
-| 0.1.0 | 24 January 2026 | Initial refactored release with event-first architecture, improved performance (O(N+M) contract loading), and enhanced output structure |
+| 0.2.0 | 20 January 2026 | Initial refactored release.|
+| 0.2.1 | 22 May 2026 | Reowrked some of the code, bug fixes, improved the documentation in VBA.|
+
 
 ## Contributing
 
