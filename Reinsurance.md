@@ -13,16 +13,16 @@ The `Recoveries` function calculates reinsurance recoveries for a programme of c
 
 Recoveries is designed to be used as a User Defined Function (UDF) directly in Excel worksheets. The simplest use requires:
 
-1. Contract terms data with required columns
-2. Counterparty share allocation linked to contracts
-3. Programme structure matrix defining which contracts apply to which loss structures
-4. Loss event data with diversification adjustments
+1. **Contracts:** A table of every reinsurance contract with the various contract details
+2. **Counterparties:** A table linking each contract to its reinsurers and their respective shares.
+3. **Programme Matrix:** A two-dimensional matrix mapping each contract to each loss structure, with values that define the sequence of application.
+4. **Loss Events:** One or more named event groups, each containing a table of losses by structure.
 
 
 **Basic Excel Formula:**
 
 ```excel
-=Recoveries(tContracts[#All], tCounterparties[#All], rProgramme, "EQ", tEQLosses[#All])
+=Recoveries(tContracts[#All], tCounterparties[#All], tProgramme[#All], "EQ", tEarthquake[#All])
 ```
 
 This returns a detailed breakdown of recoveries by contract, event, and counterparty as a dynamic array that spills into adjacent cells.
