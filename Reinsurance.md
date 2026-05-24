@@ -53,7 +53,7 @@ Public Function Recoveries(
 
 The contract input range must contain the following columns with headers in the first row.
 
-**Column Header Matching:** All column headers are converted to lowercase for comparison, so "CONTRACT_ID", "Contract_Id", and "contract_id" are all valid.
+**Column Header Matching:** All column headers are converted to lowercase for comparison, so "CONTRACT_ID", "Contract_Id", and "contract_id" are all valid. The exact order doesn't matter either.
 
 #### Required Columns
 
@@ -68,21 +68,6 @@ The contract input range must contain the following columns with headers in the 
 | 7 | `reinstatement_count` | Integer | Number of reinstatements available (ignored for proportional) |
 | 8 | `reinstatement_prem` | Number | Reinstatement premium as proportion of recovery (ignored for proportional) |
 
-**Contract Type Details:**
-
-* **PROP (Proportional):** Shares losses proportionally up to a maximum per event if specified
-  * Uses: `prop`, `max_event`
-  * Ignores: `excess`, `layer_size`, `reinstatement_count`, `reinstatement_prem`
-  
-* **XOL (Excess of Loss):** Responds to losses exceeding the excess point up to the layer size
-  * Uses: All columns
-  * Calculates recoveries after applying excess and within layer limits
-  * Tracks cumulative recoveries across events for capacity exhaustion
-  * Applies reinstatement premiums when there is a claim
-
-**Important Notes:**
-* Blank rows are ignored but should be avoided as they increase runtime
-
 ### Counterparty Allocation Data (`vCounterparty`)
 
 The counterparty input range must contain the following columns:
@@ -95,14 +80,9 @@ The counterparty input range must contain the following columns:
 
 **Share Allocation:**
 * Multiple rows can exist for the same `contract_id` if the contract is shared between multiple reinsurers
-* The sum of `share` values for a given `contract_id` should sum to 100% if the contarct is fully placed.
-* Example: If a contract is 80% placed with two reinsurers:
-  * Row 1: contract_id="QS_Motor", counterparty_id="Reinsurer_A", share=0.5
-  * Row 2: contract_id="QS_Motor", counterparty_id="Reinsurer_B", share=0.3
-  * Total ceded: 0.5 + 0.3 = 0.8 (80%)
+* The sum of `share` values for a given `contract_id` should sum to 100% if the contract is fully placed.
+* Example: If an 80% proportional quota share contract is fully placed, the cessions shoudl still add to 100%.
   
-**Note:** The function calculates each counterparty's proportional share of all recovery components (theoretical recovery, actual recovery, reinstatement premium) based on their `share` value relative to the total ceded amount.
-
 ### Programme Structure Matrix (`vProgramme`)
 
 The programme structure defines which loss structures flow through which contract layers. The matrix structure allows for contracts to be shared across different loss structures. The function aggregates the losses across the different structures and then the recoveries are proportionately split across the different loss structures.
@@ -113,12 +93,12 @@ The programme structure defines which loss structures flow through which contrac
 * **Cell values:** Layer level indicators (1, 2, 3, ...) or 0/blank for not applicable
 
 **Layer Level Interpretation:**
-* **Value = 0 or blank:** This structure does not use this contract
+* **Value <= 0 or blank:** This structure does not use this contract
 * **Value = 1:** This structure uses this contract as the first layer
 * **Value = 2:** This structure uses this contract as the second layer (after layer 1 has responded)
 * **Value = 3+:** Higher layers that respond after all prior layers
 
-Each time the layer increases in vlaue the losses are netted down. If contracts are applied at the same 'layer level' then the contarcts are assumed to apply to the same gross loss - even when one contract is below another. The actual vaalue of the layer size is not important - only the increasing layer size value.
+Each time the layer increases in value the losses are netted down. If contracts are applied at the same 'layer level' then the contarcts are assumed to apply to the same gross loss - even when one contract is below another. The actual vaalue of the layer size is not important - only the increasing layer size value.
 
 **Example Programme Matrix:**
 
@@ -142,6 +122,7 @@ XOL_Casualty    0        0         4      ← Only liability uses this as layer 
 * When a structure moves from one layer to the next (e.g., layer level changes from 1 to 2), the gross loss for that structure is updated to equal the net loss after the previous layer
 * Contracts at the same layer level for a structure are applied to the same gross loss amount
 * Different structures can be at different layers simultaneously (horizontal layering)
+* The only exception is when an event limit is used. This immediately reduces all losses at that point.
 
 ### Loss Event Data (`vNameLoss` ParamArray)
 
@@ -159,7 +140,8 @@ Loss events are provided as alternating pairs of event names and loss arrays:
 * **Subsequent rows:** Individual loss occurrences (events)
 * **Special column `__overall__`:** Optional column containing the diversified total loss across all structures
   * If present, individual structure losses are scaled proportionally to match this total
-  * If absent, the sum of individual structure losses is used as the total
+  * If absent, the sum of individual structure losses is used as the total.
+* If a particular structure doesn't have any reinsurance the name '__blank__' should be used.
 
 **Example Loss Array:**
 
@@ -209,9 +191,9 @@ For each loss event, the function:
 
 For a proportional contract:
 
-1. **Theoretical Recovery** = Loss × Proportion
-2. **Actual Recovery** = Min(Loss, MaxEvent) × Proportion × Ceded
+1. **Theoretical Recovery** = Min(Loss, MaxEvent) × Proportion
    * MaxEvent is per-event limit (if specified)
+2. **Actual Recovery** = Min(Loss, MaxEvent) × Proportion × Ceded
    * Ceded is sum of counterparty shares
 3. **Reinstatement** = 0 (no reinstatements on proportional)
 4. **Net Recovery** = Actual Recovery
@@ -239,9 +221,11 @@ For an excess of loss contract:
 * Resets to zero when starting a new event group
 * Example: XOL 500 xs 500 with 1 reinstatement
   * Total capacity = 500 × (1 + 1) = 1,000
-  * Event 1: Loss = 700, Recovery = 200 (700 - 500, capped at layer size 500... wait, this should be 200)
-  * Event 2: Loss = 1,200, Recovery = 500 (1,200 - 500 = 700, but only 500 layer available)
-  * Event 3: Loss = 900, Recovery = 300 (900 - 500 = 400, but only 300 capacity remaining: 1,000 - 200 - 500 = 300)
+  * Event 1: Loss = 700, Recovery = 200 (700 - 500)
+  * Event 2: Loss = 1,200, Recovery = 500 (Min(1,200 - 500,500) = 500)
+  * Event 3: Loss = 900, Recovery = 300 ((Min(900 - 500,500) = 400 but reduced by 100 as we exceeded capacity)
+
+**Important:** The function assumes partial reinstatements are allowed.
 
 ## Function Output
 
@@ -286,20 +270,29 @@ The output contains three distinct sections per event group:
 ### Sample Output
 
 ```
-event_name | contract_id  | structure | loss_presented | theo_recoveries | actual_recoveries | reinstatement | net_recoveries | event | theo_recoveries | actual_recoveries | reinstatement | counterparty | recovery
------------|--------------|-----------|----------------|-----------------|-------------------|---------------|----------------|-------|-----------------|-------------------|---------------|--------------|----------
-EQ         | QS_Motor     | motor     | 83333          | 41667           | 41667             | 0             | 41667          |       |                 |                   |               |              |
-EQ         | QS_Property  | property  | 125000         | 62500           | 62500             | 0             | 62500          |       |                 |                   |               |              |
-EQ         | XOL_Motor_1  | motor     | 41667          | 0               | 0                 | 0             | 0              |       |                 |                   |               |              |
-EQ         |              |           |                |                 |                   |               |                | 0     | 104167          | 104167            | 0             |              |
-EQ         |              |           |                |                 |                   |               |                |       |                 |                   |               | Reinsurer_A  | 62500
-EQ         |              |           |                |                 |                   |               |                |       |                 |                   |               | Reinsurer_B  | 41667
-```
+event_name | contract_id | structure | loss_presented | theo_recoveries | actual_recoveries | reinstatement | net_recoveries | event | theo_recoveries | actual_recoveries | reinstatement | counterparty | recovery
+-----------|-------------|-----------|---------------:|----------------:|------------------:|--------------:|---------------:|------:|----------------:|------------------:|--------------:|--------------|--------:
+f_flood    | prop        | property  |      6,613,304 |       3,306,652 |         3,141,320 |             - |      3,141,320 |     1 |       9,218,958 |         8,653,625 |     1,036,489 |              |
+f_flood    | xol_1       | motor     |      3,258,235 |         992,625 |           794,100 |       238,230 |        555,870 |       |                 |                   |               |              |
+f_flood    | xol_1       | property  |      3,306,652 |       1,007,375 |           805,900 |       241,770 |        564,130 |       |                 |                   |               |              |
+f_flood    | xol_2       | motor     |      3,258,235 |         992,625 |           992,625 |       198,525 |        794,100 |       |                 |                   |               |              |
+f_flood    | xol_2       | property  |      3,306,652 |       1,007,375 |         1,007,375 |       201,475 |        805,900 |       |                 |                   |               |              |
+f_flood    | xol_3       | motor     |      3,258,235 |         776,673 |           776,673 |        77,667 |        699,005 |       |                 |                   |               |              |
+f_flood    | xol_3       | property  |      3,306,652 |         788,214 |           788,214 |        78,821 |        709,393 |       |                 |                   |               |              |
+f_flood    | later_prop  | motor     |        496,312 |         347,419 |           347,419 |             - |        347,419 |       |                 |                   |               |              |
+f_flood    |             |           |                |                 |                   |               |                |       |                 |                   |               | G            |  280,000
+f_flood    |             |           |                |                 |                   |               |                |       |                 |                   |               | C            |1,060,000
+f_flood    |             |           |                |                 |                   |               |                |       |                 |                   |               | H            |  480,000
+f_flood    |             |           |                |                 |                   |               |                |       |                 |                   |               | B            |  701,680
+f_flood    |             |           |                |                 |                   |               |                |       |                 |                   |               | D            |  704,199
+f_flood    |             |           |                |                 |                   |               |                |       |                 |                   |               | I            |  422,519
+f_flood    |             |           |                |                 |                   |               |                |       |                 |                   |               | A            |3,968,738
 
+```
 **Reading the Output:**
-* **Rows 1-3:** Contract section showing which contracts responded to which structures
-* **Row 4:** Event section showing total recoveries for event 0 (the first event in the EQ group)
-* **Rows 5-6:** Counterparty section showing how recoveries are allocated between reinsurers
+* **Rows 1-8:** Contract section showing which contracts responded to which structures
+* **Row 9-12:** Event section showing total recoveries for event 0 (the first event in the EQ group)
+* **Rows 13-14:** Counterparty section showing how recoveries are allocated between reinsurers
 
 ## Usage Examples
 
@@ -317,7 +310,7 @@ EQ         |              |           |                |                 |      
 ```
 
 **Setup:**
-* `tContracts` - Table with contract terms
+* `tContracts` - Table with contract detail
 * `tCounterparties` - Table with counterparty allocations
 * `rProgramme` - Named range containing programme structure matrix
 * `tEQ_Losses` - Table with earthquake loss scenarios
@@ -333,67 +326,109 @@ EQ         |              |           |                |                 |      
     Contracts!$A$1:$H$20,
     Counterparties!$A$1:$C$50,
     Programme!$A$1:$E$15,
-    "EQ", Losses!$A$1:$D$4,
+    "Horizontal", Losses!$A$1:$D$5,
     "Storm", Losses!$F$1:$I$2,
     "Flood", Losses!$K$1:$N$2
 )
 ```
 
 **Behavior:**
-* Earthquake events (3 occurrences) share contract capacity
-* Storm events (2 occurrences) reset capacity and share among themselves
+* Horizontal events (4 occurrences) share contract capacity
+* Storm events (1 occurrences) reset capacity and share among themselves
 * Flood events (1 occurrence) reset capacity again
 
 ### Example 3: Practical Worksheet Layout
 
-**Sheet: setup (Contract and Counterparty Data)**
+**Sheet: reinsurance_setup (Contract, Counterparty and Programme Data)**
 
+**Contracts Table (B7:I15):**
 ```
-Contracts Table (A1:H20):
-contract_id  | contract_type | excess | layer_size | max_event | prop | reinstatement_count | reinstatement_prem
-QS_All       | PROP          | 0      | 0          | NULL      | 0.25 | 0                   | 0
-XOL_Motor_1  | XOL           | 500000 | 500000     | NULL      | 1.0  | 2                   | 0.1
-XOL_Property | XOL           | 250000 | 1000000    | NULL      | 1.0  | 1                   | 0.075
+contract_id  | contract_type | excess     | layer_size  | max_event   | prop | reinstatement_count | reinstatement_prem
+-------------|---------------|------------|-------------|-------------|------|---------------------|-------------------
+prop         | PROP          |            |             | 500,000,000 | 50%  |                     |
+xol_1        | XOL           | 1,000,000  | 2,000,000   | 30,000,000  | 100% | 5                   | 30%
+xol_2        | XOL           | 3,000,000  | 2,000,000   |             | 100% | 3                   | 20%
+xol_3        | XOL           | 5,000,000  | 5,000,000   |             | 100% | 3                   | 10%
+xol_4        | XOL           | 10,000,000 | 10,000,000  |             | 100% | 1                   | 5%
+xol_5        | XOL           | 20,000,000 | 10,000,000  |             | 100% | 1                   | 1%
+later_prop   | PROP          |            |             | 5,000,000   | 70%  |                     |
+xol_6        | XOL           | 99,000     | 1,000       |             | 100% | 0                   | 0%
+```
 
-Counterparties Table (A25:C50):
+**Counterparty Table (K7:M27):**
+```
 contract_id  | counterparty_id | share
-QS_All       | Reinsurer_A     | 0.6
-QS_All       | Reinsurer_B     | 0.4
-XOL_Motor_1  | Reinsurer_A     | 0.5
-XOL_Motor_1  | Reinsurer_C     | 0.5
+-------------|-----------------|------
+later_prop   | A               | 100%
+prop         | A               | 95%
+xol_1        | B               | 30%
+xol_1        | C               | 30%
+xol_1        | G               | 20%
+xol_2        | A               | 30%
+xol_2        | C               | 40%
+xol_2        | H               | 30%
+xol_3        | B               | 20%
+xol_3        | D               | 50%
+xol_3        | I               | 30%
+xol_4        | A               | 10%
+xol_4        | C               | 20%
+xol_4        | E               | 70%
+xol_5        | B               | 25%
+xol_5        | F               | 40%
+xol_5        | A               | 35%
+xol_6        | A               | 33.3%
+xol_6        | B               | 33.3%
+xol_6        | C               | 33.3%
 ```
 
-**Sheet: programme (Programme Structure)**
+**Programme Matrix (O7:S15):**
+```
+contract_id  | motor | property | liability | misc
+-------------|-------|----------|-----------|-----
+prop         |       | 1        |           |
+xol_1        | 2     | 2        | 2         | 1
+xol_2        | 2     | 2        | 2         | 1
+xol_3        | 2     | 2        | 2         | 1
+xol_4        | 2     | 2        | 2         | 1
+xol_5        | 2     | 2        |           | 1
+later_prop   | 3     |          |           |
+xol_6        |       |          |           |
 
 ```
-Programme Matrix (A1:D10):
-               motor    property  liability
-contract_id
-QS_All         1        1         1
-XOL_Motor_1    2        0         0
-XOL_Motor_2    3        0         0
-XOL_Property   0        2         2
+
+**Sheet: reinsurance (Losses)**
+
+
+**EQ Losses (B7:E8):**
 ```
 
-**Sheet: losses (Loss Scenarios)**
+event_name | __overall__  | motor      | property
+-----------|--------------|------------|----------
+eq         | 48,263,134   | 22,629,264 | 25,633,871
 
 ```
-EQ Losses (A1:E4):
-        motor    property  liability  __overall__
-Event0  500000   750000    250000     1350000
-Event1  1200000  600000    450000     2050000
-Event2  300000   1100000   600000     1800000
-
-Storm Losses (A10:D12):
-        motor    property  liability
-Event0  250000   400000    150000
-Event1  600000   500000    200000
+**Flood Losses (B10:E11):**
 ```
 
-**Sheet: results (Recovery Calculation)**
+event_name | __overall__  | motor      | property
+-----------|--------------|------------|----------
+f_flood    | 9,871,539    | 3,258,235  | 6,613,304
+```
+
+**Horizontal Losses (B13:E17):**
+```
+event_name | __overall__  | motor      | property
+-----------|--------------|------------|----------
+horizontal | 48,263,134   | 22,629,264 | 25,633,871
+           | 4,935,770    | 1,629,117  | 3,306,652
+           | 74,036,544   | 24,436,760 | 49,599,784
+           | 4,935,770    | 1,629,117  | 3,306,652
+```
+
+**Sheet: reinsurance (Recovery Calculation)**
 
 ```
-Cell A1: =Recoveries(setup!$A$1:$H$20, setup!$A$25:$C$50, programme!$A$1:$D$10, "EQ", losses!$A$1:$E$4, "Storm", losses!$A$10:$D$12)
+Cell G7: =recoveries(tContract[#All],tCounterparty[#All],tProgramme[#All],B8,tEarthquake[#All],B11,C10:E11,B14,C13:E17)
 ```
 
 The result automatically spills into adjacent cells creating a comprehensive recovery analysis.
@@ -406,29 +441,22 @@ Extract specific sections using FILTER and CHOOSECOLS:
 
 ```excel
 =LET(
-    recoveries, Recoveries(tContracts[#All], tCounterparties[#All], rProgramme, "EQ", tLosses[#All]),
-    FILTER(recoveries, 
+    recoveries, G7#,
+    headings,INDEX(recoveries,1,0),
+    data,
+    FILTER(recoveries,
         (CHOOSECOLS(recoveries,1)="EQ") *
-        (CHOOSECOLS(recoveries,2)<>""))
+        (CHOOSECOLS(recoveries,2)<>"")),
+    VSTACK(headings,data)
 )
 ```
-
-**Get counterparty exposure summary:**
-
-```excel
-=LET(
-    recoveries, Recoveries(tContracts[#All], tCounterparties[#All], rProgramme, "EQ", tLosses[#All]),
-    FILTER(recoveries, CHOOSECOLS(recoveries,13)<>"")
-)
-```
-
-**Summarize total recoveries by contract:**
+**Summarize total recoveries by counterparty:**
 
 ```excel
 =PIVOTBY(
-    FILTER(Recoveries(...), CHOOSECOLS(...,2)<>""),
-    [2],  ← Group by contract_id
-    [8],  ← Sum net_recoveries
+    FILTER(CHOOSECOLS(G7#,13), CHOOSECOLS(G7#,13)<>""),
+    ,
+    FILTER(CHOOSECOLS(G7#,14), CHOOSECOLS(G7#,13)<>""),
     SUM
 )
 ```
@@ -445,9 +473,9 @@ The function returns `CVErr(xlErrValue)` if it encounters an error. Common error
 * **Data Type Errors:** Non-numeric values in numeric columns
 * **Invalid Layer Levels:** Non-integer or negative values in programme matrix
 
-### Error Logging
+Errors are logged to an internal error log but that i still being developed.
 
-Errors are logged to an internal error log. When an error occurs:
+Some common fixes when an error occurs:
 
 1. Check that all required columns are present in the correct order
 2. Verify column headers match expected names (case-insensitive)
@@ -456,62 +484,148 @@ Errors are logged to an internal error log. When an error occurs:
 5. Validate that contract_type values are "XOL" or "PROP"
 6. Verify vNameLoss has an even number of parameters (name/array pairs)
 
-**Optimization Tips:**
+## Optimization Tips
 * Remove blank rows from input tables
 * Use named ranges or table references for maintainability
 
+## Warnings and Known Limitations
 
-## Known Limitations
+### Data Quality Warnings
 
-1. **No Aggregate Deductibles:** The function does not support aggregate deductibles that span multiple events
-2. **Simple Reinstatement Logic:** Reinstatement premium calculation uses a fixed proportion - does not support sliding scale or pro-rata reinstatements
-3. **No Loss Occurrence Deductibles:** Individual loss events cannot have their own deductibles separate from contract excess points
-4. **Fixed Programme Structure:** The programme matrix must be defined upfront - cannot dynamically change based on loss amounts
-5. **Linear Layering:** Contracts must form clear layers - complex arrangements with multiple simultaneous layers responding to portions of losses are not supported
+#### Mismatched Structure Names Produce Silent Zeros
+If a structure name in the programme matrix does not exactly match a column header
+in the loss array, the function will not raise an error. That structure will simply
+return zero recoveries. This is the most common source of unexpected results.
 
-## Technical Notes
+**Example:** Programme matrix has column `"motor_tpwbi"` but loss array header is
+`"motor"` — the contract layer will silently be skipped.
 
-### Architecture
+Always verify structure names match exactly, including case, spacing, and underscores.
 
-The refactored implementation uses an event-first architecture:
+#### Contracts Without Programme Entries Are Silently Ignored
+A contract defined in `vContract` but with no entries (or only zeros) in the
+programme matrix will never be triggered. No error or warning is raised. In the
+example data above, `xol_6` has no programme assignments and will never produce
+a recovery.
 
-* **clsLossEvent:** Represents each loss presentation to a contract
-  * Stores all recovery statistics (loss, theoretical, actual, reinstatement, net)
-  * Contains counterparty breakdown collection
-  * Immediate allocation eliminates separate recovery phase
-  
-* **clsCounterpartyRecovery:** Lightweight storage for counterparty portions
-  * Stores one counterparty's portion of a loss event
-  * All statistics pre-allocated from parent clsLossEvent
+#### Partly Placed Contracts and Tower Netting
+When a contract is not fully placed (i.e., the sum of counterparty shares is less
+than 100%), netting down to the next layer uses the **theoretical** (pre-placement)
+recovery, not the **actual placed** recovery. This means the layer above sees a
+net position as if the contract was fully placed, even when it is not.
 
-* **clsContract:** Simplified to calculation logic only
-  * No redundant total tracking
-  * Minimal cumulative tracking for capacity exhaustion
-  * Clean separation of concerns
+**Example:** A 50 xs 50 XOL that is only 80% placed responds to a loss of 120:
+- Theoretical recovery: 50 (the full layer)
+- Actual recovery: 40 (80% placed)
+- The next layer receives a net loss of 70 (120 - 50), not 80 (120 - 40)
 
-This architecture provides:
-* Single source of truth (clsLossEvent)
-* One-pass allocation (no separate step)
-* Direct access to any dimension
-* Natural audit trail from loss to recovery
+This is consistent with how reinsurance towers are typically modelled (the risk
+is ceded regardless of placement), but it may not match every user's expectation.
+The `prop` contract in the example data is only 95% placed and exhibits this
+behaviour.
+
+### Structural Limitations
+
+#### No Aggregate Deductibles or Stop Losses
+Aggregate deductibles, aggregate limits, or stop loss structures are not supported.
+
+#### Reinstatement Premiums Are Always Proportional
+Reinstatement premium is calculated as a fixed proportion of each recovery. The function does not support sliding scale, pro-rata, ect reinstatements.
+
+#### Linear Layering Only
+The programme matrix assumes contracts form clear sequential layers. Structures
+where multiple contracts respond simultaneously to different portions of the same
+loss cannot always represented accurately.
+
+### Usage Warnings
+
+#### Event Names Must Be Unique Across the Entire Function Call
+All event group names passed in the `ParamArray` must be unique within a single
+`Recoveries` call. A duplicated name will raise an error. If you need to model
+the same peril twice with different assumptions, use distinct names
+(e.g., `"EQ_base"` and `"EQ_stress"`).
+
+#### The `¦` Character and Reserved Words Cannot Appear in Input Data
+The pipe character `¦` is used as an internal delimiter and will cause an error
+if it appears in any input field. The strings `__overall__` and `__blank__` are
+reserved structure names and will be silently skipped if used as actual structure
+names in the programme matrix.
+
+#### Output Row Structure Can Be Unintuitive to Parse Programmatically
+The three output sections (contract, event, counterparty) share the same row
+space per event group and are interleaved — they are not presented as sequential
+blocks. The number of output rows per event group equals the *maximum* of the
+three section sizes, not their sum. Rows in the shorter sections will have blank
+cells in the columns belonging to the other sections.
+
+When filtering results in Excel, always filter by a non-blank value in the
+relevant column rather than by row position.
+
+
+## Module and Class Responsibilities
+
+**`mReinsurance`** — Orchestration only
+- Converts Range inputs to arrays and manages the ParamArray interface
+- Drives the event group loop and resets contract state between groups
+- Applies diversification scaling before presenting losses to the programme
+- Applies the MaxEvent cap at the aggregate level across structures before
+  calling contract calculation
+- Assembles output by grouping events, aggregating into three sections, and
+  writing to the output array
+
+**`clsContract`** — Contract terms and calculation logic only
+- Stores contract terms: type, excess, layer size, proportion, reinstatements,
+  and counterparty placements
+- `PopulateAll` uses a two-pass approach (contracts then counterparties) to
+  avoid O(contracts × counterparties) nested iteration
+- `CalcRecovery` routes to proportional or XOL logic and exposes four result
+  properties: `TheoreticalRecovery`, `ActualRecovery`, `Reinstatement`,
+  `NetRecovery`
+- Maintains cumulative XOL capacity tracking (`CumulativeActualRecovery`,
+  `CumulativeReinstatement`) across occurrences within an event group;
+  `ResetCumulative` is called by `mReinsurance` between event groups
+- Does **not** store per-event history; `clsLossEvent` owns that responsibility
+
+**`clsLossEvent`** — Per-occurrence recovery record
+- Created once per structure per active contract layer per occurrence
+- Stores the full recovery breakdown: loss presented, theoretical, actual,
+  reinstatement, and net recovery, all attributed to the specific structure
+- Holds a reference to the parent `clsContract` (for contract ID and terms)
+- `AllocateToCounterparties` is called immediately on creation, populating
+  `CounterpartyRecoveries` in the same step — no separate allocation pass
+  is required
+
+**`clsCounterpartyRecovery`** — Counterparty net recovery record
+- Lightweight object storing one counterparty's net recovery for one event
+- Only net recovery is stored at this level; theoretical and actual are
+  contract-level concepts not meaningful per counterparty
+
+**`clsPos`** — General-purpose structure holder (internal)
+- Used within `mReinsurance` to hold loss structure values during programme
+  application (`Key` = structure name, `Value` = loss amount, `Include` =
+  flag for whether the structure is active at the current layer)
+- `Include` is reset at the start of each programme layer row to prevent
+  stale flags from prior layers persisting
+
+**`clsValue`** — Named share holder (internal to `clsContract`)
+- Stores one counterparty's share within a contract
+- Used to calculate each counterparty's proportion of total placement for
+  recovery attribution and `GetCounterpartyShare` lookups
+
+For detailed technical documentation, see the implementation files.
 
 ## Version History
 
 | Version | Date | Changes |
 | --- | --- | --- |
 | 0.2.0 | 20 January 2026 | Initial refactored release.|
-| 0.2.1 | 22 May 2026 | Reowrked some of the code, bug fixes, improved the documentation in VBA.|
+| 0.2.1 | 22 May 2026 | Reworked some of the code, bug fixes, improved the documentation in VBA.|
 
 
 ## Contributing
 
 Please see the main [Magnus repository](https://github.com/clive-africa/magnus) for contribution guidelines.
 
-For detailed technical documentation, see the implementation files:
-* `clsLossEvent.cls` - Loss event class
-* `clsCounterpartyRecovery.cls` - Counterparty allocation class
-* `clsContract_refactored.cls` - Contract calculation logic
-* `mReinsurance_refactored.bas` - Main calculation module
 
 ## Copyright
 
