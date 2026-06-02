@@ -19,7 +19,7 @@ The `FactorNatCat` function calculates the gross (and optionally net) factor-bas
 **With reinsurance:**
 
 ```
-=FactorNatCat(tData[#All], , , tContracts[#All], tCounterparties[#All], rProgramme)
+=FactorNatCat(tData[#All], 2, tContracts[#All], tCounterparties[#All], rProgramme)
 ```
 
 The function returns a dynamic array that spills into adjacent cells.
@@ -32,7 +32,6 @@ The function returns a dynamic array that spills into adjacent cells.
 Public Function FactorNatCat(
     vData As Variant,
     Optional vLevels As Variant,
-    Optional bNormalised As Variant,
     Optional vContract As Variant,
     Optional vCounterparty As Variant,
     Optional vProgramme As Variant
@@ -119,6 +118,7 @@ The overall catastrophe charge is derived from these individual peril charges us
 |-------------|---------------------------------------------------------------------------------------------|
 |`level`      |The hierarchy level label (e.g. `__overall__`, `level_1`, `level_2`).                        |
 |`level value`|The value of the hierarchy level (e.g. `__overall__`, `direct`, `gauteng`).                  |
+|`structure`  |The reinsurance structure that is applicable to the results.                                 |
 |`peril`      |The peril code (e.g. `f_storm`, `f_flood`).                                                  |
 |`value group`|The type of result row: `charge`, `reinsurance structure`, or `counterparty`.                |
 |`value type` |Further detail within the value group (e.g. `gross`, `net`, structure name, counterparty ID).|
@@ -167,8 +167,7 @@ Returns the gross factor-based natural catastrophe charge for each peril, broken
 ```
 =FactorNatCat(
     tData[#All],
-    ,
-    ,
+    2,
     tContracts[#All],
     tCounterparties[#All],
     rProgramme
@@ -224,8 +223,6 @@ The function returns `CVErr(xlErrValue)` if it encounters an error. Common cause
 
 ## Known Limitations
 
-1. **Factor approach only:** This function implements the factor-based approach. For insurers required to use a more granular methodology, refer to `NatCatRisk`.
-1. **No intra-peril diversification override:** The correlation structure between perils follows the FSI specification and cannot be overridden.
 1. **Reinsurance limitations:** Reinsurance support inherits the limitations of the `Recoveries` function. See the <Reinsurance> wiki page.
 
 -----
