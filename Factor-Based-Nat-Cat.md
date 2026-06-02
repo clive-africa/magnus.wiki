@@ -47,7 +47,6 @@ Public Function FactorNatCat(
 |---------------|---------------|--------|-------------------------------------------------------------------------------------------|
 |`vData`        |Variant (Range)|Yes     |The premium and reserve risk input data. See [Input Data Structure](#input-data-structure).|
 |`vLevels`      |Variant        |No      |The number of hierarchy levels to include in the output. Defaults to all levels.           |
-|`bNormalised`  |Variant        |No      |If `TRUE`, returns output in a normalised (long) format. Defaults to `FALSE`.              |
 |`vContract`    |Variant (Range)|No      |Reinsurance contract terms. See the <Reinsurance> wiki page for full details.              |
 |`vCounterparty`|Variant (Range)|No      |Counterparty share allocations. See the <Reinsurance> wiki page for full details.          |
 |`vProgramme`   |Variant (Range)|No      |Programme structure matrix. See the <Reinsurance> wiki page for full details.              |
