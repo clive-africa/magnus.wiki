@@ -24,7 +24,6 @@ The function returns a dynamic array that spills into adjacent cells.
 Public Function OpRisk(
     vData As Variant,
     Optional vLevels As Variant,
-    Optional bNormalised As Variant
 ) As Variant
 ```
 
@@ -36,7 +35,6 @@ Public Function OpRisk(
 |-------------|---------------|--------|-------------------------------------------------------------------------------------------|
 |`vData`      |Variant (Range)|Yes     |The premium and reserve risk input data. See [Input Data Structure](#input-data-structure).|
 |`vLevels`    |Variant        |No      |The number of hierarchy levels to include in the output. Defaults to all levels.           |
-|`bNormalised`|Variant        |No      |If `TRUE`, returns output in a normalised (long) format. Defaults to `FALSE`.              |
 
 Unlike the catastrophe risk functions, `OpRisk` does not accept reinsurance parameters. Under the SAM standard formula, the operational risk charge is not reduced by reinsurance.
 
@@ -72,7 +70,6 @@ Unlike the catastrophe risk functions, `OpRisk` does not accept reinsurance para
 **Notes:**
 
 - All rows are included; unlike `FactorNatCat` and `FactorNPCat`, there is no per-row inclusion flag for operational risk.
-- The `lob` and `lob_type` fields drive the selection of FSI factors for both the premium-based and provision-based charges. Refer to the FSI for valid codes and their corresponding factors.
 - Blank rows are ignored but should be avoided as they increase runtime.
 
 -----
